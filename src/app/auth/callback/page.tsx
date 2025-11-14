@@ -20,13 +20,17 @@ async function checkAuthState(): Promise<void> {
   });
 }
 
-async function exchangeSpotifyCode(code: string, googleUid: string) {
+async function exchangeSpotifyCode(
+  code: string,
+  googleUid: string,
+  codeVerifier: string
+) {
   const response = await fetch('/api/auth/spotify', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ code, googleUid }),
+    body: JSON.stringify({ code, googleUid, codeVerifier }),
   });
 
   if (!response.ok) {
@@ -71,10 +75,19 @@ function CallbackContent() {
           return;
         }
 
-        const data = await exchangeSpotifyCode(code, currentUser.uid);
+        // Retrieve the code verifier stored during auth initialization
+        const codeVerifier = sessionStorage.getItem('spotify_code_verifier');
+        if (!codeVerifier) {
+          console.error('Code verifier not found in session storage');
+          router.push('/?error=missing_code_verifier');
+          return;
+        }
+
+        const data = await exchangeSpotifyCode(code, currentUser.uid, codeVerifier);
         await signInWithCustomToken(auth, data.customToken);
 
         sessionStorage.removeItem('spotify_auth_state');
+        sessionStorage.removeItem('spotify_code_verifier');
         sessionStorage.removeItem('pending_spotify_code');
         router.push('/dashboard');
       } catch (error) {

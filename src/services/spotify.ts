@@ -8,9 +8,33 @@ const SPOTIFY_API_URL = 'https://api.spotify.com/v1';
 const CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID;
 const REDIRECT_URI = `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`;
 
-// Auth URLs and Config
-export function getSpotifyAuthUrl() {
+// Auth Helper Functions
+function generateRandomString(length: number) {
+  const possible =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const values = crypto.getRandomValues(new Uint8Array(length));
+  return values.reduce((acc, x) => acc + possible[x % possible.length], '');
+}
+
+// PKCE Helper Functions
+async function generateCodeChallenge(codeVerifier: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(codeVerifier);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+
+  // Convert to base64url encoding
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+// Auth URLs and Config with PKCE
+export async function getSpotifyAuthUrl() {
   const state = generateRandomString(16);
+  const codeVerifier = generateRandomString(128); // Max length for better security
+  const codeChallenge = await generateCodeChallenge(codeVerifier);
+
   const scope = [
     'user-read-private',
     'user-read-email',
@@ -24,18 +48,15 @@ export function getSpotifyAuthUrl() {
     scope,
     redirect_uri: REDIRECT_URI,
     state,
+    code_challenge_method: 'S256',
+    code_challenge: codeChallenge,
   });
 
+  // Store both state and code verifier for later use
   sessionStorage.setItem('spotify_auth_state', state);
-  return `https://accounts.spotify.com/authorize?${params.toString()}`;
-}
+  sessionStorage.setItem('spotify_code_verifier', codeVerifier);
 
-// Auth Helper Functions
-function generateRandomString(length: number) {
-  const possible =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  const values = crypto.getRandomValues(new Uint8Array(length));
-  return values.reduce((acc, x) => acc + possible[x % possible.length], '');
+  return `https://accounts.spotify.com/authorize?${params.toString()}`;
 }
 
 // Token Management

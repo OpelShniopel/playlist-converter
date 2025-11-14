@@ -68,26 +68,29 @@ export async function POST(request: Request) {
     }
 
     // Handle initial authentication
-    const { code, googleUid } = body;
+    const { code, googleUid, codeVerifier } = body;
 
     if (!googleUid) {
       throw new Error('No Google UID provided');
     }
 
-    // Exchange code for tokens
+    if (!codeVerifier) {
+      throw new Error('No code verifier provided');
+    }
+
+    // Exchange code for tokens using PKCE
     const tokenResponse = await axios.post(
       SPOTIFY_TOKEN_URL,
       new URLSearchParams({
         grant_type: 'authorization_code',
         code,
         redirect_uri: REDIRECT_URI,
+        client_id: CLIENT_ID!,
+        code_verifier: codeVerifier,
       }),
       {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          Authorization: `Basic ${Buffer.from(
-            `${CLIENT_ID}:${CLIENT_SECRET}`
-          ).toString('base64')}`,
         },
       }
     );

@@ -6,8 +6,13 @@ import { useAuth } from '@/context/auth-context';
 export function ConnectionStatus() {
   const { user, signInWithGoogle } = useAuth();
 
-  const handleSpotifyConnect = () => {
-    window.location.href = getSpotifyAuthUrl();
+  const handleSpotifyConnect = async () => {
+    try {
+      const authUrl = await getSpotifyAuthUrl();
+      window.location.href = authUrl;
+    } catch (error) {
+      console.error('Failed to generate Spotify auth URL:', error);
+    }
   };
 
   const handleGoogleConnect = async () => {
